@@ -438,7 +438,8 @@ const { href = '/diary/' } = Astro.props;
 </div>
 
 <script>
-	(() => {
+	let diaryEggAbort: AbortController | null = null;
+	function initDiaryEgg() {
 		const triggerEl = document.querySelector<HTMLAnchorElement>('[data-diary-egg-trigger]');
 		const hintEl = document.querySelector<HTMLElement>('[data-diary-egg-hint]');
 		const ripplesEl = document.querySelector<HTMLElement>('[data-diary-egg-ripples]');
@@ -472,6 +473,10 @@ const { href = '/diary/' } = Astro.props;
 		const skipBtn: HTMLButtonElement = skipBtnEl;
 
 		trigger.dataset.eggInit = '1';
+		diaryEggAbort?.abort();
+		const globalAbort = new AbortController();
+		diaryEggAbort = globalAbort;
+		const gsig = { signal: globalAbort.signal };
 
 		// Portal firefly and comic overlay to body so fixed coordinates stay viewport-relative.
 		document.body.append(firefly, stage);
@@ -1119,7 +1124,7 @@ const { href = '/diary/' } = Astro.props;
 				e.preventDefault();
 				resetAll(true);
 			}
-		});
+		}, gsig);
 
 		window.addEventListener('resize', () => {
 			if (state !== 'firefly') return;
@@ -1128,14 +1133,15 @@ const { href = '/diary/' } = Astro.props;
 			if (prefersReducedMotion()) {
 				updateFireflyPosition(anchorX, anchorY, 1);
 			}
-		});
+		}, gsig);
 
 		window.addEventListener('pageshow', (e) => {
 			if (e.persisted || state === 'comic' || state === 'navigating') {
 				resetAll(false);
 			}
-		});
-	})();
+		}, gsig);
+	}
+	document.addEventListener('astro:page-load', initDiaryEgg);
 </script>
 
 <style is:global>

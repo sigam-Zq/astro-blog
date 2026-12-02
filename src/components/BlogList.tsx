@@ -341,7 +341,7 @@ export default function BlogList({ posts, postsPerPage = 10 }: Props) {
 												)}
 											</div>
 											<img
-												src={post.data.heroImage || '/cat-1.svg'}
+												src={post.data.heroImage || `/og/${post.id}.png`}
 												alt=""
 												width={240}
 												height={135}
