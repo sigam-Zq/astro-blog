@@ -35,7 +35,7 @@ const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
 
 <html lang="zh-CN">
 	<head>
-		<BaseHead title={title} description={description} />
+		<BaseHead title={title} description={description} image={heroImage || `/og/${postSlug}.png`} />
 		<style>
 			.prose {
 				--tw-prose-bold: var(--text-primary);
@@ -325,7 +325,19 @@ const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
 
 					var langEl = document.createElement('span');
 					langEl.className = 'code-block-lang';
-					langEl.textContent = (lang && lang !== 'plaintext') ? lang : '';
+					var title = pre.getAttribute('data-title');
+					langEl.textContent = title || ((lang && lang !== 'plaintext') ? lang : '');
+					if (title) { langEl.classList.add('is-title'); if (lang && lang !== 'plaintext') langEl.setAttribute('data-lang', lang); }
+
+					var wrapBtn = document.createElement('button');
+					wrapBtn.type = 'button';
+					wrapBtn.className = 'copy-code wrap-code';
+					wrapBtn.textContent = '折行';
+					wrapBtn.setAttribute('aria-pressed', 'false');
+					wrapBtn.addEventListener('click', function() {
+						var on = wrap.classList.toggle('wrapped');
+						wrapBtn.setAttribute('aria-pressed', String(on));
+					});
 
 					var btn = document.createElement('button');
 					btn.type = 'button';
@@ -342,6 +354,7 @@ const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
 					});
 
 					header.appendChild(langEl);
+					header.appendChild(wrapBtn);
 					header.appendChild(btn);
 					pre.parentNode.insertBefore(wrap, pre);
 					wrap.appendChild(header);
@@ -423,12 +436,31 @@ const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
 				function setActive(id) {
 					links.forEach(function(l) { l.classList.toggle('active', l.getAttribute('data-id') === id); });
 				}
-				if ('IntersectionObserver' in window) {
-					var io = new IntersectionObserver(function(entries) {
-						entries.forEach(function(en) { if (en.isIntersecting) setActive(en.target.id); });
-					}, { rootMargin: '-80px 0px -70% 0px' });
-					heads.forEach(function(h) { io.observe(h); });
+				// 取"最后一个越过阈值的标题",向上滚动也准确
+				var side = document.querySelector('.toc-side');
+				var current = null, ticking = false;
+				function spy() {
+					ticking = false;
+					var id = heads[0].id;
+					for (var i = 0; i < heads.length; i++) {
+						if (heads[i].getBoundingClientRect().top - 110 <= 0) id = heads[i].id; else break;
+					}
+					if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) id = heads[heads.length - 1].id;
+					if (id === current) return;
+					current = id; setActive(id);
+					var act = side && side.querySelector('a.active');
+					if (act && side.scrollHeight > side.clientHeight) {
+						var r = act.getBoundingClientRect(), sr = side.getBoundingClientRect();
+						if (r.top < sr.top + 20 || r.bottom > sr.bottom - 20) side.scrollTo({ top: act.offsetTop - side.clientHeight / 2, behavior: 'smooth' });
+					}
 				}
+				function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }
+				window.addEventListener('scroll', onScroll, { passive: true });
+				document.addEventListener('astro:before-swap', function onSwap2() {
+					window.removeEventListener('scroll', onScroll);
+					document.removeEventListener('astro:before-swap', onSwap2);
+				});
+				spy();
 			})();
 		</script>
 	</body>
